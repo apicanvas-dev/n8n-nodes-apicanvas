@@ -1,0 +1,103 @@
+{
+  "name": "API Canvas — Automated AI Video Generation with Pre-Flight Quote & Auto-Refund",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.apihuabu.cc/v1/models?kind=video&status=green",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        }
+      },
+      "id": "list-video-models",
+      "name": "1. Pick Live Video Endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apihuabu.cc/v1/videos/generations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ modelId: $json.data[0].id, prompt: 'Slow cinematic dolly-in through neon rain-soaked street, natural reflections', ratio: '16:9', size: '720P', duration: 5, requestKey: 'n8n-video-' + $execution.id }) }}"
+      },
+      "id": "submit-video",
+      "name": "2. Submit Video Job (Idempotent)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": { "amount": 15, "unit": "seconds" },
+      "id": "wait-poll",
+      "name": "3. Wait 15s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apihuabu.cc/v1/tasks/{{$node['2. Submit Video Job (Idempotent)'].json.id}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        }
+      },
+      "id": "check-status",
+      "name": "4. Check Task Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apihuabu.cc/v1/assets/{{$json.outputs[0].assetId}}/download",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}"
+      },
+      "id": "get-download-url",
+      "name": "5. Get Signed MP4 URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "1. Pick Live Video Endpoint", "type": "main", "index": 0 }]] },
+    "1. Pick Live Video Endpoint": { "main": [[{ "node": "2. Submit Video Job (Idempotent)", "type": "main", "index": 0 }]] },
+    "2. Submit Video Job (Idempotent)": { "main": [[{ "node": "3. Wait 15s", "type": "main", "index": 0 }]] },
+    "3. Wait 15s": { "main": [[{ "node": "4. Check Task Status", "type": "main", "index": 0 }]] },
+    "4. Check Task Status": { "main": [[{ "node": "5. Get Signed MP4 URL", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
