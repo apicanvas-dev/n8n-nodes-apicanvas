@@ -1,0 +1,98 @@
+{
+  "name": "API Canvas — Keyframe Image to Video + Parallel AI BGM Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "start",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 320]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.apihuabu.cc/v1/models?kind=image&status=green",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        }
+      },
+      "id": "pick-img",
+      "name": "1a. Pick Image Endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 220]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.apihuabu.cc/v1/models?kind=audio&status=green",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        }
+      },
+      "id": "pick-audio",
+      "name": "1b. Pick Audio Endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apihuabu.cc/v1/images/generations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ modelId: $json.data[0].id, prompt: 'Wide cinematic establishing shot of a misty mountain observatory at dawn, 16:9', ratio: '16:9', size: '2K', requestKey: 'n8n-img-' + $execution.id }) }}"
+      },
+      "id": "gen-img",
+      "name": "2a. Generate Keyframe Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apihuabu.cc/v1/audio/generations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_CANVAS_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ modelId: $json.data[0].id, audioMode: 'inspiration', make_instrumental: true, tags: 'cinematic, ambient, orchestral', gpt_description_prompt: 'Atmospheric cinematic dawn score with subtle strings and piano', requestKey: 'n8n-bgm-' + $execution.id }) }}"
+      },
+      "id": "gen-bgm",
+      "name": "2b. Generate Instrumental BGM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 420]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[
+        { "node": "1a. Pick Image Endpoint", "type": "main", "index": 0 },
+        { "node": "1b. Pick Audio Endpoint", "type": "main", "index": 0 }
+      ]]
+    },
+    "1a. Pick Image Endpoint": { "main": [[{ "node": "2a. Generate Keyframe Image", "type": "main", "index": 0 }]] },
+    "1b. Pick Audio Endpoint": { "main": [[{ "node": "2b. Generate Instrumental BGM", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
